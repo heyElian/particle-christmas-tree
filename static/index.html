@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 粒子圣诞树 · 电影级转场特效</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040712;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #eef4ff;
+    }
+    #stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .scene-badge {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+    .scene-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      color: rgba(168, 194, 238, 0.85);
+      text-transform: uppercase;
+    }
+    .repo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 9px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(170, 200, 255, 0.22);
+      background: rgba(10, 16, 36, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #b8cef5;
+      font-size: 11px;
+      text-decoration: none;
+      pointer-events: auto;
+      transition: all 0.2s ease;
+    }
+    .repo-badge:hover {
+      border-color: rgba(255, 218, 110, 0.72);
+      color: #ffe8a6;
+      background: rgba(25, 40, 82, 0.72);
+    }
+
+    .hud-top-right {
+      position: fixed;
+      top: 20px;
+      right: 22px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.25s ease;
+    }
+    .hud-toggle {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(170, 200, 255, 0.25);
+      background: rgba(10, 16, 36, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #cfe0ff;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .hud-toggle:hover {
+      background: rgba(25, 40, 82, 0.78);
+      border-color: rgba(255, 224, 130, 0.55);
+    }
+
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      width: min(95vw, 820px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .title-glow {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(20px, 3.6vw, 32px);
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #ffe8a6;
+      text-shadow: 0 0 14px rgba(255, 214, 102, 0.55);
+      pointer-events: none;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(8, 13, 30, 0.62);
+      border: 1px solid rgba(160, 195, 255, 0.2);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .btn {
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(160, 195, 255, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: #dce9ff;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 224, 130, 0.55);
+    }
+    .btn.active {
+      background: rgba(255, 210, 95, 0.22);
+      border-color: rgba(255, 218, 110, 0.85);
+      color: #ffe9a8;
+    }
+    .hint-line {
+      font-size: 11px;
+      color: rgba(145, 172, 215, 0.78);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    body.hud-hidden .hud-top,
+    body.hud-hidden .hud-bottom,
+    body.hud-hidden .hud-top-right {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.hud-hidden .hud-bottom {
+      transform: translateX(-50%) translateY(14px);
+    }
+
+    .btn.recording {
+      background: rgba(255, 65, 95, 0.32);
+      border-color: rgba(255, 110, 130, 0.95);
+      color: #ffd6de;
+    }
+
+    .toast-pill {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 50;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(12, 18, 40, 0.86);
+      border: 1px solid rgba(255, 215, 110, 0.45);
+      color: #ffe8a6;
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .toast-pill.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Placard customizer modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 6, 16, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      width: min(92vw, 430px);
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(13, 20, 42, 0.96);
+      border: 1px solid rgba(255, 215, 110, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: auto;
+      pointer-events: auto;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffe8a6;
+      margin-bottom: 12px;
+    }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: #a8c0e6;
+      margin: 10px 0 6px;
+    }
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(160, 195, 255, 0.32);
+      background: rgba(5, 9, 22, 0.92);
+      color: #f4f8ff;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: auto;
+      pointer-events: auto;
+    }
+    .text-input:focus {
+      border-color: rgba(255, 215, 110, 0.9);
+    }
+    .chip.selected {
+      background: rgba(255, 210, 95, 0.24);
+      border-color: rgba(255, 218, 110, 0.9);
+      color: #ffefb8;
+    }
+    .preview-box {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 215, 110, 0.08);
+      border: 1px dashed rgba(255, 215, 110, 0.35);
+      font-size: 13px;
+      color: #ffe8a6;
+      word-break: break-all;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .chip {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(160, 195, 255, 0.25);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbe9ff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover {
+      border-color: rgba(255, 215, 110, 0.7);
+      color: #ffe8a6;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .btn-primary {
+      background: rgba(255, 208, 86, 0.28);
+      border-color: rgba(255, 215, 100, 0.9);
+      color: #ffefb8;
+      font-weight: 600;
+    }
+    .copy-tip {
+      margin-top: 8px;
+      min-height: 16px;
+      font-size: 12px;
+      color: #7ee8b5;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="hud-top">
+    <div id="sceneBadge" class="scene-badge"></div>
+    <div id="sceneSub" class="scene-sub"></div>
+    <a class="repo-badge" href="https://github.com/heyElian" target="_blank" rel="noopener noreferrer">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+      </svg>
+      <span>github.com/heyElian</span>
+    </a>
+  </div>
+
+  <div class="hud-top-right">
+    <button id="langBtn" class="hud-toggle" type="button">EN</button>
+    <button id="toggleHudBtn" class="hud-toggle" type="button">隐藏界面 (H)</button>
+  </div>
+  <div id="toastPill" class="toast-pill"></div>
+
+  <div class="hud-bottom">
+    <div class="title-glow">MERRY CHRISTMAS</div>
+    <div class="controls">
+      <button class="btn scene-btn" data-scene="0" type="button">1 翡翠金树</button>
+      <button class="btn scene-btn" data-scene="1" type="button">2 赛博极光</button>
+      <button class="btn scene-btn" data-scene="2" type="button">3 螺旋星系</button>
+      <button class="btn scene-btn" data-scene="3" type="button">4 盛典烟花</button>
+      <button id="nextBtn" class="btn" type="button">下一幕转场</button>
+      <button id="fireworkBtn" class="btn" type="button">放烟花 (F)</button>
+      <button id="snowBtn" class="btn" type="button">雪花: 适中</button>
+      <button id="densityBtn" class="btn" type="button">粒子: 标准</button>
+      <button id="recordBtn" class="btn" type="button">录制 5s</button>
+      <button id="signEditBtn" class="btn active" type="button">举牌祝福 (T)</button>
+      <button id="signToggleBtn" class="btn" type="button">隐藏举牌</button>
+      <button id="autoBtn" class="btn active" type="button">自动轮播: 开</button>
+      <button id="resetBtn" class="btn" type="button">重置视角 (R)</button>
+    </div>
+    <div id="hintLine" class="hint-line">单指/鼠标旋转 · 双指捏合/滚轮缩放 · 点击举牌改字 · 点击空白处放烟花</div>
+  </div>
+
+  <!-- Custom Placard Modal -->
+  <div id="signModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="modalTitle" class="modal-title">🎄 自定义圣诞树举牌祝福</div>
+      <label id="nameLabel" class="field-label" for="nameInput">对方称呼（自动轮播「圣诞快乐 / 天天开心 / 平安顺遂」）：</label>
+      <input id="nameInput" class="text-input" type="text" maxlength="20" placeholder="例如：小美、宝贝、Alex（留空则无前缀）" />
+
+      <label id="customLabel" class="field-label" for="customInput">或者自定义举牌内容（多条用英文逗号 , 或竖线 | 分隔）：</label>
+      <input id="customInput" class="text-input" type="text" maxlength="90" placeholder="例如：XX 圣诞快乐, XX 天天开心, XX 平安顺遂" />
+
+      <div class="preset-row">
+        <button class="chip preset-chip selected" data-idx="0" type="button">三连祝福轮播</button>
+        <button class="chip preset-chip" data-idx="1" type="button">XX天天开心</button>
+        <button class="chip preset-chip" data-idx="2" type="button">XX圣诞快乐</button>
+        <button class="chip preset-chip" data-idx="3" type="button">XX平安顺遂</button>
+        <button class="chip preset-chip" data-idx="4" type="button">万事胜意</button>
+      </div>
+
+      <div id="signPreview" class="preview-box">举牌预览：圣诞快乐 · 天天开心 · 平安顺遂</div>
+
+      <div class="modal-actions">
+        <button id="copyLinkBtn" class="btn" type="button">复制专属分享链接</button>
+        <button id="closeModalBtn" class="btn" type="button">取消</button>
+        <button id="applySignBtn" class="btn btn-primary" type="button">应用到举牌</button>
+      </div>
+      <div id="copyTip" class="copy-tip"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TAU = Math.PI * 2;
+      const NUM_PARTICLES = 4200;
+      const NUM_SNOW = 840;
+      const CAMERA_DIST = 760;
+
+      const I18N = {
+        zh: {
+          pageTitle: "3D 粒子圣诞树 · 电影级转场特效",
+          langSwitch: "EN",
+          hideUi: "隐藏界面 (H)",
+          sceneNames: ["翡翠金星圣诞树", "赛博极光全息树", "螺旋星系解构", "盛典烟花金树"],
+          sceneBtns: ["1 翡翠金树", "2 赛博极光", "3 螺旋星系", "4 盛典烟花"],
+          nextScene: "下一幕转场",
+          firework: "放烟花 (F)",
+          snowPrefix: "雪花: ",
+          snowLabels: ["微雪", "适中", "大雪", "暴雪"],
+          densityPrefix: "粒子: ",
+          densityLabels: ["轻盈", "标准", "浓郁", "极致"],
+          recordIdle: "录制 5s",
+          recordActive: (sec) => `录制中 ${sec}s`,
+          signEdit: "举牌祝福 (T)",
+          signHide: "隐藏举牌",
+          signShow: "显示举牌",
+          autoOn: "自动轮播: 开",
+          autoOff: "自动轮播: 关",
+          resetView: "重置视角 (R)",
+          hintLine: "单指/鼠标旋转 · 双指捏合/滚轮缩放 · 点击举牌改字 · 点击空白处放烟花",
+          modalTitle: "🎄 自定义圣诞树举牌祝福",
+          nameLabel: "对方称呼（自动轮播「圣诞快乐 / 天天开心 / 平安顺遂」）：",
+          namePlaceholder: "例如：小美、宝贝、Alex（留空则无前缀）",
+          customLabel: "或者自定义举牌内容（多条用英文逗号 , 或竖线 | 分隔）：",
+          customPlaceholder: "例如：XX圣诞快乐, XX天天开心, XX平安顺遂",
+          presets: [
+            { label: "三连祝福轮播", tpl: "{name}圣诞快乐,{name}天天开心,{name}平安顺遂" },
+            { label: "XX天天开心", tpl: "{name}天天开心" },
+            { label: "XX圣诞快乐", tpl: "{name}圣诞快乐" },
+            { label: "XX平安顺遂", tpl: "{name}平安顺遂" },
+            { label: "万事胜意", tpl: "{name}万事胜意,{name}前程似锦" },
+          ],
+          previewPrefix: "举牌预览：",
+          copyLink: "复制专属分享链接",
+          cancel: "取消",
+          apply: "应用到举牌",
+          copiedTip: "已复制专属分享链接，发给对方即可打开！",
+          toastHudHidden: "已隐藏界面，点击任意位置恢复",
+          toastRecUnsupported: "当前浏览器不支持画布录屏",
+          toastRecFail: "启动录屏失败，请换用 Chrome / Safari",
+          toastRecStart: "开始录制 5 秒纯净动画视频...",
+          toastRecDone: (ext) => `5s 视频已导出 (.${ext})`,
+          defaultSigns: ["圣诞快乐", "天天开心", "平安顺遂"],
+          formatWithName: (name) => {
+            const sep = /^[A-Za-z0-9]+$/.test(name) ? " " : "";
+            return [`${name}${sep}圣诞快乐`, `${name}${sep}天天开心`, `${name}${sep}平安顺遂`];
+          },
+          renderTpl: (tpl, rawName) => {
+            const nm = rawName.trim();
+            const sep = nm && /^[A-Za-z0-9]+$/.test(nm) ? " " : "";
+            return tpl.replace(/\{name\}/g, nm ? nm + sep : "");
+          },
+        },
+        en: {
+          pageTitle: "3D Particle Christmas Tree · Cinematic Transitions",
+          langSwitch: "中文",
+          hideUi: "Hide UI (H)",
+          sceneNames: ["Emerald & Gold Tree", "Cyber Aurora Hologram", "Galactic Spiral Vortex", "Grand Finale Blossom"],
+          sceneBtns: ["1 Emerald", "2 Cyber", "3 Galaxy", "4 Finale"],
+          nextScene: "Next Scene",
+          firework: "Firework (F)",
+          snowPrefix: "Snow: ",
+          snowLabels: ["Light", "Medium", "Heavy", "Blizzard"],
+          densityPrefix: "Particles: ",
+          densityLabels: ["Light", "Standard", "Dense", "Ultra"],
+          recordIdle: "Record 5s",
+          recordActive: (sec) => `Rec ${sec}s`,
+          signEdit: "Sign Text (T)",
+          signHide: "Hide Sign",
+          signShow: "Show Sign",
+          autoOn: "Auto Play: On",
+          autoOff: "Auto Play: Off",
+          resetView: "Reset View (R)",
+          hintLine: "Drag to rotate · Pinch/Scroll to zoom · Tap sign to edit · Tap sky for fireworks",
+          modalTitle: "🎄 Customize Blessing Sign",
+          nameLabel: "Recipient Name (auto-cycles holiday blessings):",
+          namePlaceholder: "e.g., Alex, Sarah, Mom (leave blank for general)",
+          customLabel: "Or custom lines (separate multiple lines with commas , or |):",
+          customPlaceholder: "e.g., Merry Christmas Alex, Stay Happy Always",
+          presets: [
+            { label: "3-Line Cycle", tpl: "Merry Christmas{name},Happy Every Day{name},Peace & Joy{name}" },
+            { label: "Happy Always", tpl: "Stay Happy Always{name}" },
+            { label: "Merry Christmas", tpl: "Merry Christmas{name}" },
+            { label: "Peace & Joy", tpl: "Peace & Good Luck{name}" },
+            { label: "All the Best", tpl: "Wishing You All the Best{name},Bright Days Ahead{name}" },
+          ],
+          previewPrefix: "Preview: ",
+          copyLink: "Copy Share Link",
+          cancel: "Cancel",
+          apply: "Apply",
+          copiedTip: "Share link copied! Send it to your friend.",
+          toastHudHidden: "UI hidden. Tap anywhere to restore.",
+          toastRecUnsupported: "Canvas recording is not supported in this browser.",
+          toastRecFail: "Failed to start recording. Try Chrome or Safari.",
+          toastRecStart: "Recording 5s clean animation video...",
+          toastRecDone: (ext) => `5s video saved (.${ext})`,
+          defaultSigns: ["Merry Christmas", "Happy Every Day", "Peace & Joy"],
+          formatWithName: (name) => [
+            `Merry Christmas, ${name}`,
+            `Happy Every Day, ${name}`,
+            `Peace & Joy, ${name}`,
+          ],
+          renderTpl: (tpl, rawName) => {
+            const nm = rawName.trim();
+            return tpl.replace(/\{name\}/g, nm ? `, ${nm}` : "");
+          },
+        },
+      };
+
+      function detectInitialLang() {
+        const params = new URLSearchParams(window.location.search);
+        const qLang = (params.get("lang") || "").toLowerCase();
+        if (qLang === "en" || qLang === "zh") return qLang;
+        try {
+          const savedLang = localStorage.getItem("christmas_tree_lang_v1");
+          if (savedLang === "en" || savedLang === "zh") return savedLang;
+        } catch (_err) {
+          // Ignore storage error
+        }
+        const navLang = (navigator.language || "zh").toLowerCase();
+        return navLang.startsWith("zh") ? "zh" : "en";
+      }
+
+      let currentLang = detectInitialLang();
+      let isRecording = false;
+
+      const SNOW_LEVELS = [
+        { count: 100, speedMult: 0.72, wind: 14 },
+        { count: 260, speedMult: 1.0, wind: 20 },
+        { count: 520, speedMult: 1.35, wind: 34 },
+        { count: 840, speedMult: 1.78, wind: 56 },
+      ];
+      const PARTICLE_LEVELS = [
+        { ratio: 0.38 },
+        { ratio: 0.62 },
+        { ratio: 0.82 },
+        { ratio: 1.0 },
+      ];
+
+      const PALETTE = [
+        [20, 155, 78],    // 0: emerald green
+        [42, 205, 112],   // 1: bright mint
+        [12, 105, 56],    // 2: deep pine
+        [255, 198, 52],   // 3: warm gold
+        [255, 240, 175],  // 4: starlight gold-white
+        [255, 52, 76],    // 5: ruby red
+        [45, 190, 255],   // 6: ice cyan
+        [255, 78, 185],   // 7: neon magenta
+        [152, 95, 255],   // 8: aurora violet
+        [255, 138, 38],   // 9: amber orange
+        [130, 78, 42],    // 10: trunk warm brown
+        [92, 52, 28],     // 11: trunk dark brown
+        [185, 224, 255],  // 12: snow frost
+        [0, 240, 195],    // 13: cyber aqua
+        [255, 38, 135],   // 14: cyber pink
+        [75, 135, 255],   // 15: sapphire blue
+      ];
+
+      const GLOW_SIZES = [8, 12, 16, 22, 28];
+
+      function createGlowAtlas() {
+        const masks = GLOW_SIZES.map((size) => {
+          const data = new Float32Array(size * size);
+          const half = (size - 1) / 2;
+          for (let y = 0; y < size; y++) {
+            const ny = (y - half) / half;
+            for (let x = 0; x < size; x++) {
+              const nx = (x - half) / half;
+              const r2 = nx * nx + ny * ny;
+              if (r2 <= 1.0) {
+                const v = Math.exp(-r2 * 14.0) * 0.92 + Math.exp(-r2 * 4.2) * 0.22;
+                data[y * size + x] = Math.min(1.0, v);
+              }
+            }
+          }
+          return data;
+        });
+
+        return PALETTE.map(([r, g, b]) =>
+          GLOW_SIZES.map((size, sIdx) => {
+            const c = document.createElement("canvas");
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext("2d");
+            const img = ctx.createImageData(size, size);
+            const buf = img.data;
+            const mask = masks[sIdx];
+            for (let i = 0; i < mask.length; i++) {
+              const m = mask[i];
+              if (m <= 0) continue;
+              const p = i * 4;
+              buf[p] = Math.min(255, (r * m) | 0);
+              buf[p + 1] = Math.min(255, (g * m) | 0);
+              buf[p + 2] = Math.min(255, (b * m) | 0);
+              buf[p + 3] = Math.min(255, (235 * m) | 0);
+            }
+            ctx.putImageData(img, 0, 0);
+            return c;
+          })
+        );
+      }
+
+      function createCrispDotAtlas() {
+        const shadeLevels = [0.46, 0.74, 1.0];
+        const dotSizes = [4, 6, 8, 10, 13];
+        return PALETTE.map(([r, g, b]) =>
+          shadeLevels.map((shade) =>
+            dotSizes.map((size) => {
+              const c = document.createElement("canvas");
+              c.width = size * 2;
+              c.height = size * 2;
+              const ctx = c.getContext("2d");
+              const cx = size;
+              const cy = size;
+              const rad = size * 0.52;
+              const grad = ctx.createRadialGradient(
+                cx - rad * 0.25,
+                cy - rad * 0.25,
+                rad * 0.08,
+                cx,
+                cy,
+                rad
+              );
+              const hr = Math.min(255, ((r + 75) * shade) | 0);
+              const hg = Math.min(255, ((g + 75) * shade) | 0);
+              const hb = Math.min(255, ((b + 75) * shade) | 0);
+              const mr = Math.min(255, (r * shade) | 0);
+              const mg = Math.min(255, (g * shade) | 0);
+              const mb = Math.min(255, (b * shade) | 0);
+              grad.addColorStop(0.0, `rgba(${hr}, ${hg}, ${hb}, 1)`);
+              grad.addColorStop(0.65, `rgba(${mr}, ${mg}, ${mb}, 0.96)`);
+              grad.addColorStop(1.0, `rgba(${mr}, ${mg}, ${mb}, 0)`);
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(cx, cy, rad, 0, TAU);
+              ctx.fill();
+              return c;
+            })
+          )
+        );
+      }
+
+      function makeRng(seed) {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function randNormal(rng) {
+        const u = Math.max(1e-6, rng());
+        const v = rng();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(TAU * v);
+      }
+
+      function buildNebulaPositions(n, rng) {
+        const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const u = rng();
+          const cosTheta = rng() * 2 - 1;
+          const sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta));
+          const phi = rng() * TAU;
+          const r = 140 + Math.pow(u, 0.45) * 420;
+          pos[i * 3] = r * sinTheta * Math.cos(phi);
+          pos[i * 3 + 1] = r * cosTheta * 0.72;
+          pos[i * 3 + 2] = r * sinTheta * Math.sin(phi);
+        }
+        return pos;
+      }
+
+      function buildClassicTree(n, rng) {
+        const pos = new Float32Array(n * 3);
+        const colors = new Uint8Array(n);
+        const sizes = new Uint8Array(n);
+        const isGlow = new Uint8Array(n);
+
+        const treeH = 460;
+        const baseY = 215;
+        const maxR = 205;
+
+        const nLeaf = Math.round(n * 0.545);
+        const nRibbon = Math.round(n * 0.146) & ~1;
+        const nOrn = Math.round(n * 0.10);
+        const nTrunk = Math.round(n * 0.058);
+        const nStar = Math.round(n * 0.066);
+        const nBase = n - (nLeaf + nRibbon + nOrn + nTrunk + nStar);
+
+        let idx = 0;
+
+        for (let i = 0; i < nLeaf; i++, idx++) {
+          const hr = Math.pow(rng(), 0.8);
+          const y = baseY - hr * treeH;
+          const tier = 1.0 + 0.16 * Math.sin(hr * Math.PI * 10.0);
+          const r = (1 - hr) * maxR * tier * (0.42 + 0.58 * Math.sqrt(rng()));
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = y;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          const p = rng();
+          colors[idx] = p < 0.45 ? 0 : p < 0.75 ? 1 : 2;
+          const sp = rng();
+          sizes[idx] = sp < 0.45 ? 0 : sp < 0.88 ? 1 : 2;
+          isGlow[idx] = 0;
+        }
+
+        const halfR = nRibbon >> 1;
+        for (let strand = 0; strand < 2; strand++) {
+          for (let i = 0; i < halfR; i++, idx++) {
+            const t = 0.02 + (0.96 * i) / (halfR - 1);
+            const y = baseY - t * (treeH - 12);
+            const r = (1 - t) * (maxR + 13);
+            const ang = t * TAU * 5.2 + strand * Math.PI;
+            pos[idx * 3] = r * Math.cos(ang) + randNormal(rng) * 2.2;
+            pos[idx * 3 + 1] = y + randNormal(rng) * 2.2;
+            pos[idx * 3 + 2] = r * Math.sin(ang) + randNormal(rng) * 2.2;
+            colors[idx] = strand === 0 ? 3 : 4;
+            sizes[idx] = i % 4 === 0 ? 2 : 1;
+            isGlow[idx] = 1;
+          }
+        }
+
+        const ornColors = [5, 3, 6, 7, 15];
+        for (let i = 0; i < nOrn; i++, idx++) {
+          const hr = 0.04 + rng() * 0.9;
+          const y = baseY - hr * treeH;
+          const r = (1 - hr) * (maxR + 8) * (0.9 + rng() * 0.14);
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = y;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          colors[idx] = ornColors[(rng() * ornColors.length) | 0];
+          const sp = rng();
+          sizes[idx] = sp < 0.4 ? 2 : sp < 0.85 ? 3 : 4;
+          isGlow[idx] = i % 3 === 0 ? 1 : 0;
+        }
+
+        for (let i = 0; i < nTrunk; i++, idx++) {
+          const y = baseY + 2 + rng() * 76;
+          const r = 3 + rng() * 23;
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = y;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          colors[idx] = rng() < 0.5 ? 10 : 11;
+          sizes[idx] = rng() < 0.5 ? 1 : 2;
+          isGlow[idx] = 0;
+        }
+
+        const topY = baseY - treeH - 24;
+        const starPts = [];
+        for (let k = 0; k < 10; k++) {
+          const rad = k % 2 === 0 ? 34 : 14;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          starPts.push([rad * Math.cos(a), topY + rad * Math.sin(a)]);
+        }
+        for (let s = 0; s < nStar; s++, idx++) {
+          if (s < 110) {
+            const e = s % 10;
+            const p0 = starPts[e];
+            const p1 = starPts[(e + 1) % 10];
+            const frac = rng();
+            pos[idx * 3] = p0[0] + (p1[0] - p0[0]) * frac;
+            pos[idx * 3 + 1] = p0[1] + (p1[1] - p0[1]) * frac;
+            pos[idx * 3 + 2] = -3 + rng() * 6;
+            colors[idx] = s % 3 === 0 ? 4 : 3;
+            sizes[idx] = s % 4 === 0 ? 3 : 2;
+          } else {
+            const rad = rng() * 28;
+            const a = rng() * TAU;
+            const b = -0.8 + rng() * 1.6;
+            pos[idx * 3] = rad * Math.cos(a) * Math.cos(b);
+            pos[idx * 3 + 1] = topY + rad * Math.sin(b);
+            pos[idx * 3 + 2] = rad * Math.sin(a) * Math.cos(b);
+            colors[idx] = 3;
+            sizes[idx] = 1;
+          }
+          isGlow[idx] = 1;
+        }
+
+        const ringRadii = [95, 145, 200, 255];
+        for (let i = 0; i < nBase; i++, idx++) {
+          const r = ringRadii[(rng() * 4) | 0] + randNormal(rng) * 6;
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = baseY + 82 + randNormal(rng) * 2;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          const cp = rng();
+          colors[idx] = cp < 0.45 ? 6 : cp < 0.75 ? 3 : 12;
+          sizes[idx] = (rng() * 2) | 0;
+          isGlow[idx] = i % 3 === 0 ? 1 : 0;
+        }
+
+        return {
+          name: "翡翠金星圣诞树",
+          subtitle: "EMERALD & GOLD CONVERGENCE",
+          positions: pos,
+          colors,
+          sizes,
+          isGlow,
+          burstStyle: "vortex",
+          accentRgb: [255, 215, 90],
+        };
+      }
+
+      function buildCyberTree(n, rng) {
+        const pos = new Float32Array(n * 3);
+        const colors = new Uint8Array(n);
+        const sizes = new Uint8Array(n);
+        const isGlow = new Uint8Array(n);
+
+        const treeH = 475;
+        const baseY = 225;
+        const maxR = 215;
+
+        const numStrands = 8;
+        const nRibs = Math.floor((n * 0.49) / numStrands) * numStrands;
+        const numLat = 12;
+        const nRings = Math.floor((n * 0.275) / numLat) * numLat;
+        const nCore = Math.round(n * 0.108);
+        const nCrown = Math.round(n * 0.07) & ~1;
+        const nFloor = n - (nRibs + nRings + nCore + nCrown);
+
+        let idx = 0;
+        const perStrand = (nRibs / numStrands) | 0;
+        for (let s = 0; s < numStrands; s++) {
+          for (let i = 0; i < perStrand; i++, idx++) {
+            const t = i / (perStrand - 1);
+            const y = baseY - t * treeH;
+            const r = (1 - t) * maxR;
+            const ang = t * TAU * 2.8 + (s * TAU) / numStrands;
+            pos[idx * 3] = r * Math.cos(ang);
+            pos[idx * 3 + 1] = y;
+            pos[idx * 3 + 2] = r * Math.sin(ang);
+            colors[idx] = s % 2 === 0 ? 13 : 14;
+            sizes[idx] = i % 5 === 0 ? 2 : 1;
+            isGlow[idx] = i % 3 === 0 ? 1 : 0;
+          }
+        }
+
+        const perLat = (nRings / numLat) | 0;
+        const latColors = [13, 6, 8, 14];
+        for (let k = 0; k < numLat; k++) {
+          const t = (k + 0.5) / numLat;
+          const y = baseY - t * treeH;
+          const r = (1 - t) * maxR * 1.02;
+          for (let i = 0; i < perLat; i++, idx++) {
+            const ang = (i / perLat) * TAU;
+            pos[idx * 3] = r * Math.cos(ang);
+            pos[idx * 3 + 1] = y;
+            pos[idx * 3 + 2] = r * Math.sin(ang);
+            colors[idx] = latColors[k % 4];
+            sizes[idx] = 1;
+            isGlow[idx] = 0;
+          }
+        }
+
+        for (let i = 0; i < nCore; i++, idx++) {
+          const y = baseY - treeH + 20 + rng() * (treeH + 20);
+          const r = rng() * 28;
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = y;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          colors[idx] = [6, 8, 13][(rng() * 3) | 0];
+          sizes[idx] = 1 + ((rng() * 2) | 0);
+          isGlow[idx] = i % 2;
+        }
+
+        const topY = baseY - treeH - 24;
+        for (let i = 0; i < nCrown; i++, idx++) {
+          const a = (i / nCrown) * TAU * 2.0;
+          const rad = 36;
+          if (i < nCrown / 2) {
+            pos[idx * 3] = rad * Math.cos(a);
+            pos[idx * 3 + 1] = topY + rad * Math.sin(a) * 0.65;
+            pos[idx * 3 + 2] = rad * Math.sin(a) * 0.75;
+            colors[idx] = 13;
+          } else {
+            pos[idx * 3] = rad * Math.cos(a) * 0.75;
+            pos[idx * 3 + 1] = topY + rad * Math.sin(a) * 0.65;
+            pos[idx * 3 + 2] = -rad * Math.cos(a) * 0.65;
+            colors[idx] = 14;
+          }
+          sizes[idx] = 2;
+          isGlow[idx] = 1;
+        }
+
+        for (let i = 0; i < nFloor; i++, idx++) {
+          const r = 80 + rng() * 190;
+          const ang = rng() * TAU;
+          pos[idx * 3] = r * Math.cos(ang);
+          pos[idx * 3 + 1] = baseY + 70;
+          pos[idx * 3 + 2] = r * Math.sin(ang);
+          colors[idx] = [13, 8, 14][(rng() * 3) | 0];
+          sizes[idx] = 1;
+          isGlow[idx] = 0;
+        }
+
+        return {
+          name: "赛博极光全息树",
+          subtitle: "SUPERNOVA SHATTER -> CYBER HOLOGRAM",
+          positions: pos,
+          colors,
+          sizes,
+          isGlow,
+          burstStyle: "supernova",
+          accentRgb: [0, 240, 195],
+        };
+      }
+
+      function buildGalaxyVortex(n, rng) {
+        const pos = new Float32Array(n * 3);
+        const colors = new Uint8Array(n);
+        const sizes = new Uint8Array(n);
+        const isGlow = new Uint8Array(n);
+
+        const nCore = 380;
+        const tilt = 0.48;
+        const ct = Math.cos(tilt);
+        const st = Math.sin(tilt);
+
+        for (let i = 0; i < nCore; i++) {
+          const r = Math.pow(rng(), 0.6) * 60;
+          const cosT = rng() * 2 - 1;
+          const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+          const phi = rng() * TAU;
+          pos[i * 3] = r * sinT * Math.cos(phi);
+          pos[i * 3 + 1] = r * cosT * 0.55;
+          pos[i * 3 + 2] = r * sinT * Math.sin(phi);
+          colors[i] = [3, 9, 4][(rng() * 3) | 0];
+          sizes[i] = 1 + ((rng() * 2) | 0);
+          isGlow[i] = i % 2;
+        }
+
+        for (let i = nCore; i < n; i++) {
+          const arm = (rng() * 4) | 0;
+          const dist = 40 + Math.pow(rng(), 0.72) * 310;
+          const twist = dist * 0.0175;
+          const ang = (arm * TAU) / 4 + twist + randNormal(rng) * 0.22;
+          const gx = dist * Math.cos(ang);
+          const gz = dist * Math.sin(ang);
+          const gy = randNormal(rng) * 12 * (1 - dist / 460) + Math.sin(dist * 0.03) * 16;
+
+          pos[i * 3] = gx;
+          pos[i * 3 + 1] = gy * ct - gz * st;
+          pos[i * 3 + 2] = gy * st + gz * ct;
+
+          const nd = Math.min(1, Math.max(0, (dist - 40) / 310));
+          colors[i] = nd < 0.28 ? 3 : nd < 0.62 ? 6 : nd < 0.82 ? 8 : 7;
+          const sp = rng();
+          sizes[i] = sp < 0.35 ? 0 : sp < 0.78 ? 1 : 2;
+          isGlow[i] = i % 4 === 0 ? 1 : 0;
+        }
+
+        return {
+          name: "螺旋星系解构",
+          subtitle: "GALACTIC SPIRAL DECONSTRUCTION",
+          positions: pos,
+          colors,
+          sizes,
+          isGlow,
+          burstStyle: "spiral_out",
+          accentRgb: [165, 115, 255],
+        };
+      }
+
+      function buildFinaleTree(n, rng) {
+        const base = buildClassicTree(n, rng);
+        const pos = new Float32Array(base.positions);
+        const colors = new Uint8Array(base.colors);
+        const sizes = new Uint8Array(base.sizes);
+        const isGlow = new Uint8Array(base.isGlow);
+
+        const arcCount = Math.floor((n * 0.115) / 6) * 6;
+        for (let a = 0; a < arcCount; a++) {
+          const strand = a % 6;
+          const t = Math.floor(a / 6) / Math.floor(arcCount / 6);
+          const ang = (strand * TAU) / 6 + t * 1.9;
+          const rad = 35 + Math.sin(t * Math.PI) * 245;
+          const y = 260 - Math.sin(t * Math.PI * 0.92) * 390;
+          pos[a * 3] = rad * Math.cos(ang);
+          pos[a * 3 + 1] = y;
+          pos[a * 3 + 2] = rad * Math.sin(ang);
+          colors[a] = strand % 2 === 0 ? 3 : 5;
+          sizes[a] = a % 3 ? 1 : 2;
+          isGlow[a] = 1;
+        }
+
+        return {
+          name: "盛典烟花金树",
+          subtitle: "GRAND FINALE BLOSSOM TREE",
+          positions: pos,
+          colors,
+          sizes,
+          isGlow,
+          burstStyle: "fountain",
+          accentRgb: [255, 85, 105],
+        };
+      }
+
+      const screen = document.getElementById("stage");
+      const sctx = screen.getContext("2d", { alpha: false });
+      const trail = document.createElement("canvas");
+      const tctx = trail.getContext("2d", { alpha: false });
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let viewScale = 1;
+
+      function resize() {
+        dpr = Math.min(2, window.devicePixelRatio || 1);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        screen.width = (width * dpr) | 0;
+        screen.height = (height * dpr) | 0;
+        trail.width = screen.width;
+        trail.height = screen.height;
+        viewScale = Math.min(width / 1080, height / 820);
+        viewScale = Math.max(0.58, Math.min(1.35, viewScale));
+        tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        tctx.fillStyle = "#040712";
+        tctx.fillRect(0, 0, width, height);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      const glowAtlas = createGlowAtlas();
+      const dotAtlas = createCrispDotAtlas();
+      const rng = makeRng(20261225);
+
+      const scenes = [
+        buildClassicTree(NUM_PARTICLES, rng),
+        buildCyberTree(NUM_PARTICLES, rng),
+        buildGalaxyVortex(NUM_PARTICLES, rng),
+        buildFinaleTree(NUM_PARTICLES, rng),
+      ];
+
+      const pos = buildNebulaPositions(NUM_PARTICLES, rng);
+      const vel = new Float32Array(NUM_PARTICLES * 3);
+      const phase = new Float32Array(NUM_PARTICLES);
+      const twinkleFreq = new Float32Array(NUM_PARTICLES);
+      const particlePriority = new Float32Array(NUM_PARTICLES);
+      for (let i = 0; i < NUM_PARTICLES; i++) {
+        phase[i] = rng() * TAU;
+        twinkleFreq[i] = 2.0 + rng() * 4.2;
+        particlePriority[i] = rng();
+      }
+
+      const projX = new Float32Array(NUM_PARTICLES);
+      const projY = new Float32Array(NUM_PARTICLES);
+      const projZ = new Float32Array(NUM_PARTICLES);
+      const projScale = new Float32Array(NUM_PARTICLES);
+      const sortOrder = new Int32Array(NUM_PARTICLES);
+
+      const snowPos = new Float32Array(NUM_SNOW * 3);
+      const snowSpeed = new Float32Array(NUM_SNOW);
+      const snowPhase = new Float32Array(NUM_SNOW);
+      const snowSize = new Uint8Array(NUM_SNOW);
+      for (let i = 0; i < NUM_SNOW; i++) {
+        snowPos[i * 3] = -620 + rng() * 1240;
+        snowPos[i * 3 + 1] = -460 + rng() * 920;
+        snowPos[i * 3 + 2] = -420 + rng() * 840;
+        snowSpeed[i] = 35 + rng() * 75;
+        snowPhase[i] = rng() * TAU;
+        const sr = rng();
+        snowSize[i] = sr < 0.55 ? 0 : sr < 0.88 ? 1 : 2;
+      }
+
+      let snowLevelIdx = 1;
+      let particleLevelIdx = 1;
+
+      const sparks = [];
+      const shockwaves = [];
+
+      let sceneIdx = 0;
+      let sceneTimer = 0;
+      const sceneHoldSec = 8.5;
+      const transitionDuration = 2.6;
+      let transitionElapsed = 0;
+      let inTransition = true;
+      let autoCycle = true;
+
+      let timeSec = 0;
+      let yaw = 0;
+      let pitch = 0.14;
+      let zoom = 1.0;
+      let targetZoom = 1.0;
+      let shakePower = 0;
+      let flashAlpha = 0;
+      let pulseWaveY = 260;
+      let nextFireworkIn = 1.4;
+
+      // Placard state & customization
+      let showSign = true;
+      let signTexts = ["圣诞快乐", "天天开心", "平安顺遂"];
+      let signIdx = 0;
+      let signTimer = 0;
+      const signHoldSec = 4.2;
+      let signPopAnim = 1.0;
+      let signHitBox = { x: 0, y: 0, w: 0, h: 0 };
+
+      // Particle-formation transition state for the placard
+      const signMaskCanvas = document.createElement("canvas");
+      const signMaskCtx = signMaskCanvas.getContext("2d", { willReadFrequently: true });
+      const signParticles = [];
+      let signLastMsg = "";
+
+      function triggerSignParticleTransition(msg, explodeOld = true) {
+        const isNarrow = width < 720;
+        const fontSize = Math.round((isNarrow ? 18 : 22) * Math.max(0.82, Math.min(1.15, viewScale)));
+        signMaskCtx.font = `700 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+        const textW = signMaskCtx.measureText(msg).width;
+        const padX = isNarrow ? 22 : 28;
+        const cardW = Math.ceil(Math.max(150, textW + padX * 2));
+        const cardH = isNarrow ? 54 : 62;
+
+        signMaskCanvas.width = cardW;
+        signMaskCanvas.height = cardH;
+        signMaskCtx.clearRect(0, 0, cardW, cardH);
+
+        // Draw target text & card border to sample particle target coordinates
+        signMaskCtx.font = `700 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+        signMaskCtx.textAlign = "center";
+        signMaskCtx.textBaseline = "middle";
+        signMaskCtx.fillStyle = "#ffffff";
+        signMaskCtx.fillText(msg, cardW * 0.5, cardH * 0.5 + 1);
+        drawRoundedRect(signMaskCtx, 2, 2, cardW - 4, cardH - 4, 13);
+        signMaskCtx.strokeStyle = "#ffd166";
+        signMaskCtx.lineWidth = 2;
+        signMaskCtx.stroke();
+
+        const imgData = signMaskCtx.getImageData(0, 0, cardW, cardH).data;
+        const targets = [];
+        for (let py = 1; py < cardH - 1; py += 2) {
+          for (let px = 1; px < cardW - 1; px += 2) {
+            const idx = (py * cardW + px) * 4;
+            if (imgData[idx + 3] > 90) {
+              const isBorder = px < 6 || px > cardW - 6 || py < 6 || py > cardH - 6;
+              targets.push({
+                tx: px - cardW * 0.5,
+                ty: py - cardH * 0.5,
+                colorIdx: isBorder ? 3 : imgData[idx + 2] > 200 ? 4 : 3,
+              });
+            }
+          }
+        }
+
+        // Cap at ~260 crisp particles for smooth 60FPS convergence
+        const maxSignPts = 260;
+        const step = Math.max(1, Math.floor(targets.length / maxSignPts));
+        const chosen = [];
+        for (let i = 0; i < targets.length && chosen.length < maxSignPts; i += step) {
+          chosen.push(targets[i]);
+        }
+
+        const oldCount = signParticles.length;
+        const nextList = [];
+        for (let i = 0; i < chosen.length; i++) {
+          const tgt = chosen[i];
+          let sx, sy, vx, vy;
+          if (explodeOld && oldCount > 0) {
+            const prev = signParticles[i % oldCount];
+            sx = prev.x;
+            sy = prev.y;
+            const ang = Math.random() * TAU;
+            const spd = 90 + Math.random() * 190;
+            vx = Math.cos(ang) * spd;
+            vy = Math.sin(ang) * spd - 35;
+          } else {
+            const ang = Math.random() * TAU;
+            const dist = 55 + Math.random() * 110;
+            sx = tgt.tx + Math.cos(ang) * dist;
+            sy = tgt.ty + Math.sin(ang) * dist;
+            vx = -Math.sin(ang) * 140;
+            vy = Math.cos(ang) * 140;
+          }
+          nextList.push({
+            x: sx,
+            y: sy,
+            vx,
+            vy,
+            tx: tgt.tx,
+            ty: tgt.ty,
+            colorIdx: tgt.colorIdx,
+            sizeIdx: Math.random() < 0.7 ? 0 : 1,
+          });
+        }
+        signParticles.length = 0;
+        for (let i = 0; i < nextList.length; i++) signParticles.push(nextList[i]);
+        signLastMsg = msg;
+        signPopAnim = 0.0;
+      }
+
+      function formatNameTemplates(name) {
+        const prefix = name.trim();
+        const dict = I18N[currentLang];
+        if (!prefix) return dict.defaultSigns.slice();
+        return dict.formatWithName(prefix);
+      }
+
+      function parseSignFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const textsParam = params.get("texts");
+        const textParam = params.get("text");
+        const nameParam = params.get("name");
+        if (textsParam) {
+          const arr = textsParam.split(/[,|，]/).map((s) => s.trim()).filter(Boolean);
+          if (arr.length) {
+            signTexts = arr;
+            return { name: nameParam || "", custom: arr.join(", ") };
+          }
+        }
+        if (textParam && textParam.trim()) {
+          signTexts = [textParam.trim()];
+          return { name: nameParam || "", custom: textParam.trim() };
+        }
+        if (nameParam && nameParam.trim()) {
+          signTexts = formatNameTemplates(nameParam);
+          return { name: nameParam.trim(), custom: "" };
+        }
+        try {
+          const saved = localStorage.getItem("christmas_tree_sign_v1");
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed.texts) && parsed.texts.length) {
+              signTexts = parsed.texts;
+              return { name: parsed.name || "", custom: parsed.custom || "" };
+            }
+          }
+        } catch (_err) {
+          // Ignore storage error
+        }
+        return { name: "", custom: "" };
+      }
+
+      const initialSignConfig = parseSignFromUrl();
+      if (!new URLSearchParams(window.location.search).get("text") && !new URLSearchParams(window.location.search).get("texts")) {
+        if (!initialSignConfig.custom && !initialSignConfig.name) {
+          signTexts = I18N[currentLang].defaultSigns.slice();
+        }
+      }
+
+      const sceneBadgeEl = document.getElementById("sceneBadge");
+      const sceneSubEl = document.getElementById("sceneSub");
+      const sceneBtns = Array.from(document.querySelectorAll(".scene-btn"));
+      const autoBtn = document.getElementById("autoBtn");
+      const snowBtn = document.getElementById("snowBtn");
+      const densityBtn = document.getElementById("densityBtn");
+      const recordBtn = document.getElementById("recordBtn");
+      const langBtn = document.getElementById("langBtn");
+      const toggleHudBtn = document.getElementById("toggleHudBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const fireworkBtn = document.getElementById("fireworkBtn");
+      const signEditBtn = document.getElementById("signEditBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const hintLineEl = document.getElementById("hintLine");
+      const toastPill = document.getElementById("toastPill");
+      const signToggleBtn = document.getElementById("signToggleBtn");
+      const signModal = document.getElementById("signModal");
+      const modalTitleEl = document.getElementById("modalTitle");
+      const nameLabelEl = document.getElementById("nameLabel");
+      const customLabelEl = document.getElementById("customLabel");
+      const nameInput = document.getElementById("nameInput");
+      const customInput = document.getElementById("customInput");
+      const copyLinkBtn = document.getElementById("copyLinkBtn");
+      const closeModalBtn = document.getElementById("closeModalBtn");
+      const applySignBtn = document.getElementById("applySignBtn");
+      const copyTip = document.getElementById("copyTip");
+      const signPreview = document.getElementById("signPreview");
+      const presetChips = Array.from(document.querySelectorAll(".preset-chip"));
+
+      let activePresetIdx = 0;
+      let manualCustom = Boolean(initialSignConfig.custom);
+
+      nameInput.value = initialSignConfig.name;
+      customInput.value = initialSignConfig.custom;
+
+      function renderTemplateWithName(presetIdx, rawName) {
+        const dict = I18N[currentLang];
+        const tpl = (dict.presets[presetIdx] || dict.presets[0]).tpl;
+        return dict.renderTpl(tpl, rawName);
+      }
+
+      function computeDesiredTexts() {
+        const rawCustom = customInput.value.trim();
+        const rawName = nameInput.value.trim();
+        if (manualCustom && rawCustom) {
+          const parsed = rawCustom.split(/[,|，]/).map((s) => s.trim()).filter(Boolean);
+          if (parsed.length) return parsed;
+        }
+        const rendered = renderTemplateWithName(activePresetIdx, rawName);
+        const arr = rendered.split(/[,|，]/).map((s) => s.trim()).filter(Boolean);
+        return arr.length ? arr : formatNameTemplates(rawName);
+      }
+
+      function updateSignPreview() {
+        const dict = I18N[currentLang];
+        if (!manualCustom) {
+          customInput.value = renderTemplateWithName(activePresetIdx, nameInput.value);
+        }
+        const list = computeDesiredTexts();
+        signPreview.textContent = dict.previewPrefix + list.join("  ·  ");
+      }
+
+      let toastTimer = null;
+      function showToast(msg, durationMs = 1800) {
+        toastPill.textContent = msg;
+        toastPill.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastPill.classList.remove("show");
+        }, durationMs);
+      }
+
+      function applyLanguageUi() {
+        const dict = I18N[currentLang];
+        document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+        document.title = dict.pageTitle;
+        langBtn.textContent = dict.langSwitch;
+        toggleHudBtn.textContent = dict.hideUi;
+        sceneBtns.forEach((btn, i) => {
+          btn.textContent = dict.sceneBtns[i];
+        });
+        nextBtn.textContent = dict.nextScene;
+        fireworkBtn.textContent = dict.firework;
+        signEditBtn.textContent = dict.signEdit;
+        resetBtn.textContent = dict.resetView;
+        hintLineEl.textContent = dict.hintLine;
+        modalTitleEl.textContent = dict.modalTitle;
+        nameLabelEl.textContent = dict.nameLabel;
+        nameInput.placeholder = dict.namePlaceholder;
+        customLabelEl.textContent = dict.customLabel;
+        customInput.placeholder = dict.customPlaceholder;
+        presetChips.forEach((chip, i) => {
+          if (dict.presets[i]) chip.textContent = dict.presets[i].label;
+        });
+        copyLinkBtn.textContent = dict.copyLink;
+        closeModalBtn.textContent = dict.cancel;
+        applySignBtn.textContent = dict.apply;
+        if (!isRecording) recordBtn.textContent = dict.recordIdle;
+        updateSignPreview();
+      }
+
+      function updateHudState() {
+        const dict = I18N[currentLang];
+        const sc = scenes[sceneIdx];
+        sceneBadgeEl.textContent = `[${sceneIdx + 1}/${scenes.length}] ${dict.sceneNames[sceneIdx]}`;
+        sceneBadgeEl.style.color = `rgb(${sc.accentRgb[0]}, ${sc.accentRgb[1]}, ${sc.accentRgb[2]})`;
+        sceneSubEl.textContent = sc.subtitle;
+        sceneBtns.forEach((btn, i) => btn.classList.toggle("active", i === sceneIdx));
+        autoBtn.classList.toggle("active", autoCycle);
+        autoBtn.textContent = autoCycle ? dict.autoOn : dict.autoOff;
+        signToggleBtn.textContent = showSign ? dict.signHide : dict.signShow;
+        snowBtn.textContent = dict.snowPrefix + dict.snowLabels[snowLevelIdx];
+        densityBtn.textContent = dict.densityPrefix + dict.densityLabels[particleLevelIdx];
+      }
+
+      function spawnFirework(x, y, z, count = 85, paletteChoices = [3, 4, 5, 6, 7, 13]) {
+        for (let i = 0; i < count; i++) {
+          const theta = Math.random() * Math.PI;
+          const phi = Math.random() * TAU;
+          const speed = 110 + Math.random() * 230;
+          const maxLife = 0.85 + Math.random() * 0.75;
+          sparks.push({
+            x,
+            y,
+            z,
+            vx: speed * Math.sin(theta) * Math.cos(phi),
+            vy: speed * Math.cos(theta) - 35,
+            vz: speed * Math.sin(theta) * Math.sin(phi),
+            colorIdx: paletteChoices[(Math.random() * paletteChoices.length) | 0],
+            sizeIdx: 1 + ((Math.random() * 2) | 0),
+            life: maxLife,
+            maxLife,
+          });
+        }
+      }
+
+      function triggerTransition(targetIdx, initialOpen = false) {
+        sceneIdx = ((targetIdx % scenes.length) + scenes.length) % scenes.length;
+        const sc = scenes[sceneIdx];
+        inTransition = true;
+        transitionElapsed = 0;
+        sceneTimer = 0;
+        updateHudState();
+
+        for (let i = 0; i < NUM_PARTICLES; i++) {
+          const ix = i * 3;
+          const px = pos[ix];
+          const py = pos[ix + 1];
+          const pz = pos[ix + 2];
+          const norm = Math.hypot(px, py, pz) + 1e-4;
+          const rx = px / norm;
+          const ry = py / norm;
+          const rz = pz / norm;
+          const tx = -rz;
+          const tz = rx;
+
+          if (initialOpen) {
+            vel[ix] += tx * 420 - rx * 180;
+            vel[ix + 1] -= ry * 180;
+            vel[ix + 2] += tz * 420 - rz * 180;
+          } else if (sc.burstStyle === "supernova") {
+            const boost = 340 + Math.random() * 420;
+            vel[ix] += rx * boost + tx * 220;
+            vel[ix + 1] += ry * boost;
+            vel[ix + 2] += rz * boost + tz * 220;
+          } else if (sc.burstStyle === "spiral_out") {
+            vel[ix] += tx * 560 + rx * 240;
+            vel[ix + 1] += ry * 240 + (Math.random() * 320 - 160);
+            vel[ix + 2] += tz * 560 + rz * 240;
+          } else if (sc.burstStyle === "fountain") {
+            vel[ix] += rx * 220;
+            vel[ix + 1] -= 280 + Math.random() * 340;
+            vel[ix + 2] += rz * 220;
+          } else {
+            vel[ix] += tx * 460 + rx * 190;
+            vel[ix + 1] += ry * 190;
+            vel[ix + 2] += tz * 460 + rz * 190;
+          }
+        }
+
+        if (initialOpen) {
+          flashAlpha = 0.22;
+          shakePower = 6;
+        } else if (sc.burstStyle === "supernova") {
+          flashAlpha = 0.36;
+          shakePower = 14;
+          spawnFirework(0, -40, 0, 120, [13, 14, 4, 6]);
+        } else if (sc.burstStyle === "spiral_out") {
+          flashAlpha = 0.26;
+          shakePower = 10;
+        } else if (sc.burstStyle === "fountain") {
+          flashAlpha = 0.30;
+          shakePower = 12;
+          spawnFirework(-140, -180, 40, 95, [3, 5, 4]);
+          spawnFirework(140, -160, -40, 95, [1, 3, 6]);
+        } else {
+          flashAlpha = 0.24;
+          shakePower = 8;
+        }
+
+        shockwaves.push({
+          y: 20,
+          radius: 25,
+          maxRadius: 460,
+          speed: 520,
+          color: sc.accentRgb,
+          life: 1.0,
+        });
+      }
+
+      function applySignConfig() {
+        const rawName = nameInput.value.trim();
+        const rawCustom = customInput.value.trim();
+        signTexts = computeDesiredTexts();
+        signIdx = 0;
+        signTimer = 0;
+        showSign = true;
+        updateHudState();
+        triggerSignParticleTransition(signTexts[0], true);
+
+        // Trigger celebratory mini burst when sign updates
+        spawnFirework(140, 20, 0, 48, [3, 4, 5, 6]);
+
+        try {
+          localStorage.setItem(
+            "christmas_tree_sign_v1",
+            JSON.stringify({ name: rawName, custom: manualCustom ? rawCustom : "", texts: signTexts })
+          );
+        } catch (_err) {
+          // Ignore storage error
+        }
+
+        try {
+          const nextUrl = buildShareUrl();
+          window.history.replaceState(null, "", nextUrl);
+        } catch (_err) {
+          // Ignore history error on file://
+        }
+      }
+
+      function buildShareUrl() {
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.searchParams.set("lang", currentLang);
+        const rawName = nameInput.value.trim();
+        const list = computeDesiredTexts();
+        if (!manualCustom && activePresetIdx === 0) {
+          if (rawName) url.searchParams.set("name", rawName);
+        } else if (list.length > 1) {
+          url.searchParams.set("texts", list.join(","));
+          if (rawName) url.searchParams.set("name", rawName);
+        } else if (list.length === 1) {
+          url.searchParams.set("text", list[0]);
+          if (rawName) url.searchParams.set("name", rawName);
+        }
+        return url.toString();
+      }
+
+      function openSignModal() {
+        copyTip.textContent = "";
+        updateSignPreview();
+        signModal.classList.add("open");
+        setTimeout(() => {
+          nameInput.focus();
+        }, 40);
+      }
+
+      function closeSignModal() {
+        signModal.classList.remove("open");
+      }
+
+      nameInput.addEventListener("input", () => {
+        manualCustom = false;
+        updateSignPreview();
+      });
+      customInput.addEventListener("input", () => {
+        manualCustom = customInput.value.trim().length > 0;
+        updateSignPreview();
+      });
+
+      signEditBtn.addEventListener("click", openSignModal);
+      signToggleBtn.addEventListener("click", () => {
+        showSign = !showSign;
+        updateHudState();
+      });
+      closeModalBtn.addEventListener("click", closeSignModal);
+      applySignBtn.addEventListener("click", () => {
+        applySignConfig();
+        closeSignModal();
+      });
+      copyLinkBtn.addEventListener("click", async () => {
+        applySignConfig();
+        const shareUrl = buildShareUrl();
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          copyTip.textContent = I18N[currentLang].copiedTip;
+        } catch (_err) {
+          copyTip.textContent = shareUrl;
+        }
+      });
+      presetChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          presetChips.forEach((c) => c.classList.remove("selected"));
+          chip.classList.add("selected");
+          activePresetIdx = Number(chip.dataset.idx || 0);
+          manualCustom = false;
+          updateSignPreview();
+        });
+      });
+      signModal.addEventListener("click", (e) => {
+        if (e.target === signModal) closeSignModal();
+      });
+      signModal.querySelector(".modal-card").addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+      });
+
+      // Multi-touch pinch zoom + single-finger drag + tap-to-restore HUD
+      const activePointers = new Map();
+      let dragMoved = false;
+      let wasPinching = false;
+      let lastPinchDist = 0;
+
+      function isInsideSign(px, py) {
+        if (!showSign) return false;
+        return (
+          px >= signHitBox.x &&
+          px <= signHitBox.x + signHitBox.w &&
+          py >= signHitBox.y &&
+          py <= signHitBox.y + signHitBox.h
+        );
+      }
+
+      function getPinchDistance() {
+        const pts = Array.from(activePointers.values());
+        if (pts.length < 2) return 0;
+        return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+
+      screen.addEventListener("pointerdown", (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try {
+          screen.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          // Ignore unsupported capture
+        }
+        if (activePointers.size === 1) {
+          dragMoved = false;
+          wasPinching = false;
+        } else if (activePointers.size >= 2) {
+          wasPinching = true;
+          dragMoved = true;
+          lastPinchDist = getPinchDistance();
+        }
+      });
+
+      screen.addEventListener("pointermove", (e) => {
+        if (!activePointers.has(e.pointerId)) {
+          if (activePointers.size === 0) {
+            screen.style.cursor = isInsideSign(e.clientX, e.clientY) ? "pointer" : "grab";
+          }
+          return;
+        }
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size >= 2) {
+          const dist = getPinchDistance();
+          if (lastPinchDist > 8 && dist > 8) {
+            targetZoom = Math.max(0.48, Math.min(2.2, targetZoom * (dist / lastPinchDist)));
+          }
+          lastPinchDist = dist;
+          wasPinching = true;
+          dragMoved = true;
+          return;
+        }
+
+        if (!wasPinching) {
+          if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+          yaw += dx * 0.0075;
+          pitch = Math.max(-0.65, Math.min(0.7, pitch + dy * 0.0055));
+        }
+      });
+
+      function handlePointerEnd(e) {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.delete(e.pointerId);
+
+        if (activePointers.size === 1) {
+          lastPinchDist = 0;
+          return;
+        }
+
+        if (activePointers.size === 0) {
+          if (!dragMoved && !wasPinching) {
+            if (document.body.classList.contains("hud-hidden")) {
+              document.body.classList.remove("hud-hidden");
+            } else if (isInsideSign(e.clientX, e.clientY)) {
+              openSignModal();
+            } else {
+              const effZoom = Math.max(0.45, zoom * viewScale);
+              const wx = (e.clientX - width * 0.5) / effZoom;
+              const wy = (e.clientY - height * 0.48) / effZoom;
+              spawnFirework(wx, wy, -60 + Math.random() * 120, 100);
+              shockwaves.push({
+                y: wy,
+                radius: 18,
+                maxRadius: 260,
+                speed: 420,
+                color: scenes[sceneIdx].accentRgb,
+                life: 0.85,
+              });
+              shakePower = Math.max(shakePower, 5.5);
+            }
+          }
+          dragMoved = false;
+          wasPinching = false;
+          lastPinchDist = 0;
+        }
+      }
+
+      screen.addEventListener("pointerup", handlePointerEnd);
+      screen.addEventListener("pointercancel", handlePointerEnd);
+      screen.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.08 : 0.92;
+          targetZoom = Math.max(0.48, Math.min(2.2, targetZoom * factor));
+        },
+        { passive: false }
+      );
+
+      // 5-second Canvas video recorder
+      function startRecord5s() {
+        if (isRecording) return;
+        const dict = I18N[currentLang];
+        if (typeof screen.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+          showToast(dict.toastRecUnsupported, 2600);
+          return;
+        }
+
+        const mimeCandidates = [
+          "video/mp4;codecs=avc1",
+          "video/mp4",
+          "video/webm;codecs=vp9",
+          "video/webm;codecs=vp8",
+          "video/webm",
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+        let stream;
+        let recorder;
+        try {
+          stream = screen.captureStream(60);
+          recorder = mimeType
+            ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 })
+            : new MediaRecorder(stream);
+        } catch (_err) {
+          showToast(dict.toastRecFail, 2600);
+          return;
+        }
+
+        const chunks = [];
+        isRecording = true;
+        recordBtn.classList.add("recording");
+        let remain = 5;
+        recordBtn.textContent = dict.recordActive(remain);
+        showToast(dict.toastRecStart, 1600);
+
+        const countdownId = setInterval(() => {
+          remain -= 1;
+          if (remain > 0) {
+            recordBtn.textContent = I18N[currentLang].recordActive(remain);
+          }
+        }, 1000);
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        recorder.onstop = () => {
+          clearInterval(countdownId);
+          stream.getTracks().forEach((tr) => tr.stop());
+          isRecording = false;
+          recordBtn.classList.remove("recording");
+          recordBtn.textContent = I18N[currentLang].recordIdle;
+
+          const actualType = recorder.mimeType || mimeType || "video/webm";
+          const ext = actualType.includes("mp4") ? "mp4" : "webm";
+          const blob = new Blob(chunks, { type: actualType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `christmas-tree-5s.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          showToast(I18N[currentLang].toastRecDone(ext), 2600);
+        };
+
+        recorder.start(250);
+        setTimeout(() => {
+          if (recorder.state === "recording") recorder.stop();
+        }, 5000);
+      }
+
+      langBtn.addEventListener("click", () => {
+        currentLang = currentLang === "zh" ? "en" : "zh";
+        try {
+          localStorage.setItem("christmas_tree_lang_v1", currentLang);
+        } catch (_err) {
+          // Ignore storage error
+        }
+        if (!manualCustom) {
+          signTexts = computeDesiredTexts();
+          signIdx = 0;
+          signTimer = 0;
+          triggerSignParticleTransition(signTexts[0], true);
+        }
+        applyLanguageUi();
+        updateHudState();
+      });
+
+      snowBtn.addEventListener("click", () => {
+        snowLevelIdx = (snowLevelIdx + 1) % SNOW_LEVELS.length;
+        updateHudState();
+      });
+      densityBtn.addEventListener("click", () => {
+        particleLevelIdx = (particleLevelIdx + 1) % PARTICLE_LEVELS.length;
+        updateHudState();
+      });
+      recordBtn.addEventListener("click", startRecord5s);
+
+      sceneBtns.forEach((btn) =>
+        btn.addEventListener("click", () => triggerTransition(Number(btn.dataset.scene)))
+      );
+      nextBtn.addEventListener("click", () => triggerTransition(sceneIdx + 1));
+      fireworkBtn.addEventListener("click", () => {
+        spawnFirework(-200 + Math.random() * 400, -240 + Math.random() * 180, -100 + Math.random() * 200, 105);
+        shakePower = Math.max(shakePower, 6);
+      });
+      autoBtn.addEventListener("click", () => {
+        autoCycle = !autoCycle;
+        updateHudState();
+      });
+      resetBtn.addEventListener("click", () => {
+        yaw = 0;
+        pitch = 0.14;
+        targetZoom = 1.0;
+      });
+      toggleHudBtn.addEventListener("click", () => {
+        const hiding = !document.body.classList.contains("hud-hidden");
+        document.body.classList.toggle("hud-hidden");
+        if (hiding) showToast(I18N[currentLang].toastHudHidden, 1700);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (signModal.classList.contains("open")) {
+          if (e.isComposing) return;
+          if (e.key === "Escape") closeSignModal();
+          if (e.key === "Enter") {
+            applySignConfig();
+            closeSignModal();
+          }
+          return;
+        }
+        if (e.key === " ") {
+          e.preventDefault();
+          autoCycle = !autoCycle;
+          updateHudState();
+        } else if (e.key === "n" || e.key === "N" || e.key === "ArrowRight") {
+          triggerTransition(sceneIdx + 1);
+        } else if (e.key === "ArrowLeft") {
+          triggerTransition(sceneIdx - 1);
+        } else if (e.key === "f" || e.key === "F") {
+          spawnFirework(-220 + Math.random() * 440, -240 + Math.random() * 200, -120 + Math.random() * 240, 100);
+          shakePower = Math.max(shakePower, 6);
+        } else if (e.key === "t" || e.key === "T") {
+          openSignModal();
+        } else if (e.key === "r" || e.key === "R") {
+          yaw = 0;
+          pitch = 0.14;
+          targetZoom = 1.0;
+        } else if (e.key === "h" || e.key === "H") {
+          const hiding = !document.body.classList.contains("hud-hidden");
+          document.body.classList.toggle("hud-hidden");
+          if (hiding) showToast(I18N[currentLang].toastHudHidden, 1700);
+        } else if (e.key === "s" || e.key === "S") {
+          snowLevelIdx = (snowLevelIdx + 1) % SNOW_LEVELS.length;
+          updateHudState();
+        } else if (e.key === "ArrowUp") {
+          targetZoom = Math.min(1.9, targetZoom * 1.1);
+        } else if (e.key === "ArrowDown") {
+          targetZoom = Math.max(0.55, targetZoom * 0.9);
+        } else if (e.key >= "1" && e.key <= "4") {
+          triggerTransition(Number(e.key) - 1);
+        }
+      });
+
+      function update(dt) {
+        timeSec += dt;
+        zoom += (targetZoom - zoom) * Math.min(1, dt * 8);
+
+        if (activePointers.size === 0) {
+          yaw += dt * (inTransition ? 0.72 : 0.45);
+        }
+
+        shakePower = Math.max(0, shakePower - dt * 26);
+        flashAlpha = Math.max(0, flashAlpha - dt * 1.2);
+
+        if (inTransition) {
+          transitionElapsed += dt;
+          if (transitionElapsed >= transitionDuration) inTransition = false;
+        } else if (autoCycle) {
+          sceneTimer += dt;
+          if (sceneTimer >= sceneHoldSec) triggerTransition(sceneIdx + 1);
+        }
+
+        // Placard message cycling & particle-formation transition
+        if (signPopAnim < 1.0) {
+          signPopAnim = Math.min(1.0, signPopAnim + dt * 0.92);
+        }
+        if (showSign && signTexts.length > 1) {
+          signTimer += dt;
+          if (signTimer >= signHoldSec) {
+            signTimer = 0;
+            signIdx = (signIdx + 1) % signTexts.length;
+            triggerSignParticleTransition(signTexts[signIdx], true);
+          }
+        }
+        if (showSign && signTexts.length && signLastMsg !== signTexts[signIdx % signTexts.length]) {
+          triggerSignParticleTransition(signTexts[signIdx % signTexts.length], false);
+        }
+        if (signParticles.length > 0 && signPopAnim < 1.0) {
+          const p = signPopAnim;
+          const stiff = 4.0 + Math.pow(p, 1.8) * 32.0;
+          const damp = Math.exp(-5.2 * dt);
+          const swirl = (1 - p) * 2.8;
+          for (let i = 0; i < signParticles.length; i++) {
+            const sp = signParticles[i];
+            const dx = sp.tx - sp.x;
+            const dy = sp.ty - sp.y;
+            sp.vx = (sp.vx + (dx * stiff - sp.y * swirl) * dt) * damp;
+            sp.vy = (sp.vy + (dy * stiff + sp.x * swirl) * dt) * damp;
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+          }
+        }
+
+        const sc = scenes[sceneIdx];
+        const target = sc.positions;
+
+        if (inTransition) {
+          const prog = Math.min(1, transitionElapsed / transitionDuration);
+          const stiffness = 2.5 + Math.pow(prog, 1.7) * 16.0;
+          const damping = Math.exp(-3.4 * dt);
+          const swirl = (1 - prog) * 2.4;
+          for (let i = 0; i < NUM_PARTICLES; i++) {
+            const ix = i * 3;
+            const px = pos[ix];
+            const py = pos[ix + 1];
+            const pz = pos[ix + 2];
+            vel[ix] = (vel[ix] + (-pz * swirl + (target[ix] - px) * stiffness) * dt) * damping;
+            vel[ix + 1] = (vel[ix + 1] + (target[ix + 1] - py) * stiffness * dt) * damping;
+            vel[ix + 2] = (vel[ix + 2] + (px * swirl + (target[ix + 2] - pz) * stiffness) * dt) * damping;
+            pos[ix] = px + vel[ix] * dt;
+            pos[ix + 1] = py + vel[ix + 1] * dt;
+            pos[ix + 2] = pz + vel[ix + 2] * dt;
+          }
+        } else {
+          const damping = Math.exp(-8.5 * dt);
+          for (let i = 0; i < NUM_PARTICLES; i++) {
+            const ix = i * 3;
+            vel[ix] = (vel[ix] + (target[ix] - pos[ix]) * 22 * dt) * damping;
+            vel[ix + 1] = (vel[ix + 1] + (target[ix + 1] - pos[ix + 1]) * 22 * dt) * damping;
+            vel[ix + 2] = (vel[ix + 2] + (target[ix + 2] - pos[ix + 2]) * 22 * dt) * damping;
+            pos[ix] += vel[ix] * dt;
+            pos[ix + 1] += vel[ix + 1] * dt;
+            pos[ix + 2] += vel[ix + 2] * dt;
+          }
+        }
+
+        pulseWaveY -= dt * 210;
+        if (pulseWaveY < -290) {
+          pulseWaveY = 290;
+          if (!inTransition) {
+            shockwaves.push({
+              y: -255,
+              radius: 12,
+              maxRadius: 240,
+              speed: 320,
+              color: sc.accentRgb,
+              life: 0.8,
+            });
+          }
+        }
+
+        nextFireworkIn -= dt;
+        if (nextFireworkIn <= 0) {
+          nextFireworkIn = 1.7 + Math.random() * 1.6;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          spawnFirework(
+            side * (160 + Math.random() * 180),
+            -250 + Math.random() * 180,
+            -140 + Math.random() * 280,
+            75
+          );
+        }
+
+        const snowConf = SNOW_LEVELS[snowLevelIdx];
+        const activeSnow = snowConf.count;
+        for (let i = 0; i < activeSnow; i++) {
+          const ix = i * 3;
+          snowPos[ix + 1] += snowSpeed[i] * snowConf.speedMult * dt;
+          snowPos[ix] += (Math.sin(timeSec * 1.4 + snowPhase[i]) * 18 + snowConf.wind * 0.45) * dt;
+          if (snowPos[ix + 1] > 460 || snowPos[ix] > 640) {
+            snowPos[ix + 1] = -460;
+            snowPos[ix] = -620 + Math.random() * 1240;
+            snowPos[ix + 2] = -420 + Math.random() * 840;
+          }
+        }
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          sp.vy += 155 * dt;
+          const damp = Math.exp(-1.5 * dt);
+          sp.vx *= damp;
+          sp.vy *= damp;
+          sp.vz *= damp;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.z += sp.vz * dt;
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const r = shockwaves[i];
+          r.radius += r.speed * dt;
+          r.life = Math.max(0, 1 - r.radius / r.maxRadius);
+          if (r.life <= 0.02) shockwaves.splice(i, 1);
+        }
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+
+      function drawPlacard(sc, cx, cy, effZoom, shakeX, shakeY) {
+        if (!showSign || !signTexts.length) return;
+        const msg = signTexts[signIdx % signTexts.length];
+
+        // Smooth particle-to-card morph progress:
+        // 0.00 -> 0.58: particles swirl & assemble into letter strokes
+        // 0.45 -> 0.92: crisp glowing placard materializes & particles blend in
+        const t = signPopAnim;
+        const cardAlpha = t < 0.42 ? 0 : Math.min(1, (t - 0.42) / 0.45);
+        const popScale = t >= 0.42 && t < 1
+          ? 0.92 + 0.08 * Math.min(1, (t - 0.42) / 0.58) + Math.sin(Math.min(1, (t - 0.42) / 0.58) * Math.PI) * 0.06
+          : 1;
+
+        const isNarrow = width < 720;
+        const fontSize = Math.round((isNarrow ? 18 : 22) * Math.max(0.82, Math.min(1.15, viewScale)));
+        sctx.save();
+        sctx.font = `700 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+        const textW = sctx.measureText(msg).width;
+        const padX = isNarrow ? 22 : 28;
+        const cardW = Math.max(150, textW + padX * 2);
+        const cardH = isNarrow ? 54 : 62;
+
+        // Position beside right lower branch on wide screens, or lower-center on mobile
+        const swayX = Math.sin(timeSec * 1.6) * 5;
+        const bobY = Math.sin(timeSec * 2.2) * 6;
+        const anchorTreeX = cx + (isNarrow ? 50 : 95) * effZoom + shakeX;
+        const anchorTreeY = cy + (isNarrow ? 115 : 85) * effZoom + shakeY;
+
+        const cardCenterX = isNarrow
+          ? cx + swayX + shakeX
+          : Math.min(width - cardW * 0.5 - 24, cx + 225 * effZoom + swayX + shakeX);
+        const cardCenterY = isNarrow
+          ? Math.min(height - 175, cy + 160 * effZoom + bobY + shakeY)
+          : cy + 52 * effZoom + bobY + shakeY;
+
+        // Glowing golden ribbon / holder connecting tree to the placard
+        const [ar, ag, ab] = sc.accentRgb;
+        sctx.beginPath();
+        sctx.moveTo(anchorTreeX, anchorTreeY);
+        sctx.quadraticCurveTo(
+          (anchorTreeX + cardCenterX) * 0.5,
+          Math.max(anchorTreeY, cardCenterY) + 18,
+          cardCenterX - (isNarrow ? 0 : cardW * 0.35),
+          cardCenterY + (isNarrow ? -cardH * 0.45 : cardH * 0.3)
+        );
+        sctx.strokeStyle = `rgba(${ar}, ${ag}, ${ab}, ${(0.25 + 0.45 * cardAlpha).toFixed(3)})`;
+        sctx.lineWidth = 2.6;
+        sctx.stroke();
+
+        // Update clickable hit box
+        signHitBox = {
+          x: cardCenterX - cardW * 0.5,
+          y: cardCenterY - cardH * 0.5,
+          w: cardW,
+          h: cardH,
+        };
+
+        // Subtle tilt like a hand-held placard
+        const tilt = (isNarrow ? -0.025 : -0.055) + Math.sin(timeSec * 1.4) * 0.018;
+        sctx.translate(cardCenterX, cardCenterY);
+        sctx.rotate(tilt);
+
+        // 1. Draw crisp glowing placard (fades in smoothly as particles converge)
+        if (cardAlpha > 0.01) {
+          sctx.save();
+          sctx.globalAlpha = cardAlpha;
+          sctx.scale(popScale, popScale);
+
+          sctx.shadowColor = `rgba(${ar}, ${ag}, ${ab}, 0.45)`;
+          sctx.shadowBlur = 22;
+          const bgGrad = sctx.createLinearGradient(-cardW * 0.5, -cardH * 0.5, cardW * 0.5, cardH * 0.5);
+          bgGrad.addColorStop(0, "rgba(18, 26, 54, 0.90)");
+          bgGrad.addColorStop(1, "rgba(10, 14, 32, 0.92)");
+          drawRoundedRect(sctx, -cardW * 0.5, -cardH * 0.5, cardW, cardH, 14);
+          sctx.fillStyle = bgGrad;
+          sctx.fill();
+
+          sctx.shadowBlur = 0;
+          const borderGrad = sctx.createLinearGradient(-cardW * 0.5, 0, cardW * 0.5, 0);
+          const sweep = 0.5 + 0.5 * Math.sin(timeSec * 2.6);
+          borderGrad.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0.65)`);
+          borderGrad.addColorStop(Math.max(0.1, Math.min(0.9, sweep)), "rgba(255, 245, 200, 0.98)");
+          borderGrad.addColorStop(1, `rgba(${ar}, ${ag}, ${ab}, 0.65)`);
+          sctx.strokeStyle = borderGrad;
+          sctx.lineWidth = 2.0;
+          sctx.stroke();
+
+          sctx.fillStyle = "#ff4d6d";
+          sctx.beginPath();
+          sctx.arc(-cardW * 0.5 + 11, -cardH * 0.5 + 11, 3.2, 0, TAU);
+          sctx.fill();
+          sctx.fillStyle = "#ffd166";
+          sctx.beginPath();
+          sctx.arc(cardW * 0.5 - 11, -cardH * 0.5 + 11, 3.2, 0, TAU);
+          sctx.fill();
+
+          sctx.textAlign = "center";
+          sctx.textBaseline = "middle";
+          sctx.fillStyle = "#fff3cc";
+          sctx.shadowColor = `rgba(${ar}, ${ag}, ${ab}, 0.55)`;
+          sctx.shadowBlur = 8;
+          sctx.fillText(msg, 0, 1);
+
+          sctx.restore();
+        }
+
+        // 2. Draw swirling / assembling placard particles during transition
+        if (t < 0.99 && signParticles.length > 0) {
+          const pAlpha = t < 0.68 ? 1.0 : Math.max(0, (1.0 - t) / 0.32);
+          sctx.save();
+          sctx.globalCompositeOperation = "lighter";
+          sctx.globalAlpha = pAlpha * 0.92;
+          for (let i = 0; i < signParticles.length; i++) {
+            const sp = signParticles[i];
+            const gl = glowAtlas[sp.colorIdx][sp.sizeIdx];
+            const sz = gl.width * 0.85;
+            sctx.drawImage(gl, sp.x - sz * 0.5, sp.y - sz * 0.5, sz, sz);
+          }
+          sctx.restore();
+        }
+
+        sctx.restore();
+      }
+
+      function render() {
+        const sc = scenes[sceneIdx];
+        const effZoom = zoom * viewScale;
+        const cx = width * 0.5;
+        const cy = height * 0.48;
+
+        const shakeX = shakePower > 0.2 ? (Math.random() * 2 - 1) * shakePower : 0;
+        const shakeY = shakePower > 0.2 ? (Math.random() * 2 - 1) * shakePower : 0;
+
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch);
+        const sinP = Math.sin(pitch);
+
+        tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        tctx.globalCompositeOperation = "source-over";
+        tctx.fillStyle = inTransition ? "rgba(4, 7, 18, 0.34)" : "rgba(4, 7, 18, 0.65)";
+        tctx.fillRect(0, 0, width, height);
+
+        tctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < sparks.length; i++) {
+          const sp = sparks[i];
+          const rx = sp.x * cosY - sp.z * sinY;
+          const rz = sp.x * sinY + sp.z * cosY;
+          const ry = sp.y * cosP - rz * sinP;
+          const rz2 = sp.y * sinP + rz * cosP;
+          const depth = CAMERA_DIST + rz2;
+          if (depth <= 80) continue;
+          const scale = (CAMERA_DIST / depth) * effZoom;
+          const sx = cx + rx * scale + shakeX;
+          const sy = cy + ry * scale + shakeY;
+          if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) continue;
+          const sIdx = sp.life > sp.maxLife * 0.35 ? sp.sizeIdx : Math.max(0, sp.sizeIdx - 1);
+          const half = GLOW_SIZES[sIdx] * 0.5;
+          tctx.drawImage(glowAtlas[sp.colorIdx][sIdx], sx - half, sy - half);
+        }
+
+        const densityRatio = PARTICLE_LEVELS[particleLevelIdx].ratio;
+        let visibleCount = 0;
+        for (let i = 0; i < NUM_PARTICLES; i++) {
+          if (particlePriority[i] > densityRatio) continue;
+          const ix = i * 3;
+          const x = pos[ix];
+          const y = pos[ix + 1];
+          const z = pos[ix + 2];
+
+          const rx = x * cosY - z * sinY;
+          const rz = x * sinY + z * cosY;
+          const ry = y * cosP - rz * sinP;
+          const rz2 = y * sinP + rz * cosP;
+          const depth = CAMERA_DIST + rz2;
+          if (depth <= 80) continue;
+
+          const scale = (CAMERA_DIST / depth) * effZoom;
+          const sx = cx + rx * scale + shakeX;
+          const sy = cy + ry * scale + shakeY;
+          if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+
+          projX[i] = sx;
+          projY[i] = sy;
+          projZ[i] = rz2;
+          projScale[i] = scale;
+          sortOrder[visibleCount++] = i;
+        }
+
+        const activeSlice = sortOrder.subarray(0, visibleCount);
+        activeSlice.sort((a, b) => projZ[b] - projZ[a]);
+
+        if (inTransition) {
+          for (let k = 0; k < visibleCount; k += 2) {
+            const i = activeSlice[k];
+            const sIdx = Math.min(2, sc.sizes[i]);
+            const half = GLOW_SIZES[sIdx] * 0.4;
+            tctx.globalAlpha = 0.55;
+            tctx.drawImage(glowAtlas[sc.colors[i]][sIdx], projX[i] - half, projY[i] - half);
+          }
+          tctx.globalAlpha = 1.0;
+        }
+
+        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sctx.globalCompositeOperation = "source-over";
+        sctx.drawImage(trail, 0, 0, width, height);
+
+        const sCosY = Math.cos(yaw * 0.2);
+        const sSinY = Math.sin(yaw * 0.2);
+        const activeSnow = SNOW_LEVELS[snowLevelIdx].count;
+        for (let i = 0; i < activeSnow; i++) {
+          const ix = i * 3;
+          const x = snowPos[ix];
+          const y = snowPos[ix + 1];
+          const z = snowPos[ix + 2];
+          const rx = x * sCosY - z * sSinY;
+          const rz = x * sSinY + z * sCosY;
+          const ry = y * cosP - rz * sinP;
+          const rz2 = y * sinP + rz * cosP;
+          const depth = CAMERA_DIST + rz2;
+          if (depth <= 80) continue;
+          const scale = (CAMERA_DIST / depth) * effZoom;
+          const sx = cx + rx * scale + shakeX * 0.3;
+          const sy = cy + ry * scale + shakeY * 0.3;
+          if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
+          const shade = rz2 > 90 ? 0 : rz2 < -70 ? 2 : 1;
+          const dot = dotAtlas[12][shade][snowSize[i]];
+          const half = dot.width * 0.5;
+          sctx.drawImage(dot, sx - half, sy - half);
+        }
+
+        const scColors = sc.colors;
+        const scSizes = sc.sizes;
+        const scGlow = sc.isGlow;
+
+        for (let k = 0; k < visibleCount; k++) {
+          const i = activeSlice[k];
+          const rz2 = projZ[i];
+          const shade = rz2 > 75 ? 0 : rz2 < -65 ? 2 : 1;
+          let cIdx = scColors[i];
+          let sIdx = scSizes[i];
+          if (rz2 > 130 && sIdx > 0) sIdx--;
+
+          const onWave = Math.abs(pos[i * 3 + 1] - pulseWaveY) < 22;
+          if (onWave) {
+            if (cIdx <= 2) cIdx = 1;
+            if (sIdx < 4) sIdx++;
+          }
+
+          const dot = dotAtlas[cIdx][shade][sIdx];
+          const drawSize = dot.width * Math.max(0.65, Math.min(1.45, projScale[i]));
+          sctx.drawImage(dot, projX[i] - drawSize * 0.5, projY[i] - drawSize * 0.5, drawSize, drawSize);
+        }
+
+        sctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < visibleCount; k++) {
+          const i = activeSlice[k];
+          if (scGlow[i] === 0 && Math.abs(pos[i * 3 + 1] - pulseWaveY) >= 20) continue;
+          const tw = 0.5 + 0.5 * Math.sin(timeSec * twinkleFreq[i] + phase[i]);
+          if (tw < 0.38) continue;
+          const cIdx = scColors[i];
+          const sIdx = Math.min(3, scSizes[i]);
+          const gl = glowAtlas[cIdx][sIdx];
+          const gSize = gl.width * Math.max(0.7, Math.min(1.4, projScale[i]));
+          sctx.globalAlpha = 0.42 * tw;
+          sctx.drawImage(gl, projX[i] - gSize * 0.5, projY[i] - gSize * 0.5, gSize, gSize);
+        }
+        sctx.globalAlpha = 1.0;
+
+        for (let i = 0; i < shockwaves.length; i++) {
+          const ring = shockwaves[i];
+          sctx.beginPath();
+          let started = false;
+          const steps = 48;
+          for (let k = 0; k <= steps; k++) {
+            const a = (k / steps) * TAU;
+            const px = ring.radius * Math.cos(a);
+            const pz = ring.radius * Math.sin(a);
+            const rx = px * cosY - pz * sinY;
+            const rz = px * sinY + pz * cosY;
+            const ry = ring.y * cosP - rz * sinP;
+            const rz2 = ring.y * sinP + rz * cosP;
+            const depth = CAMERA_DIST + rz2;
+            if (depth <= 80) continue;
+            const sc2 = (CAMERA_DIST / depth) * effZoom;
+            const sx = cx + rx * sc2 + shakeX;
+            const sy = cy + ry * sc2 + shakeY;
+            if (!started) {
+              sctx.moveTo(sx, sy);
+              started = true;
+            } else {
+              sctx.lineTo(sx, sy);
+            }
+          }
+          sctx.strokeStyle = `rgba(${ring.color[0]}, ${ring.color[1]}, ${ring.color[2]}, ${ring.life.toFixed(3)})`;
+          sctx.lineWidth = 2.0;
+          sctx.stroke();
+        }
+
+        if (flashAlpha > 0.01) {
+          sctx.fillStyle = `rgba(${sc.accentRgb[0]}, ${sc.accentRgb[1]}, ${sc.accentRgb[2]}, ${Math.min(0.45, flashAlpha).toFixed(3)})`;
+          sctx.fillRect(0, 0, width, height);
+        }
+
+        // Draw floating festive blessing placard
+        sctx.globalCompositeOperation = "source-over";
+        drawPlacard(sc, cx, cy, effZoom, shakeX, shakeY);
+      }
+
+      applyLanguageUi();
+      triggerTransition(0, true);
+
+      let lastTs = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        update(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
